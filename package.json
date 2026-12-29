@@ -1,0 +1,68 @@
+{
+  "name": "sqlite-typescript",
+  "version": "0.1.0",
+  "description": "Embedded SQLite in TypeScript with prepared statements, transactions and portable database files.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "keywords": [
+    "sqlite",
+    "typescript",
+    "database",
+    "sql",
+    "embedded",
+    "browser"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "default": "./dist/errors.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "sqlite-ts": "./dist/cli.js",
+    "sqlite-typescript": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md",
+    "GUIDE.md",
+    "FEATURES.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_LICENSES.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:reference": "npm run build && node scripts/reference.mjs",
+    "test:package": "npm run build && node scripts/package.mjs",
+    "test:crash": "npm run build && node scripts/crash.mjs",
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "format": "prettier --write src test tools scripts examples package.json tsconfig.json",
+    "lint": "prettier --check src test tools scripts examples package.json tsconfig.json",
+    "prepack": "npm run build",
+    "test:sqllogic": "npm run build && node scripts/sqllogic.mjs",
+    "test:browser": "npm run build && node scripts/browser.mjs"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 105
+  },
+  "devDependencies": {
+    "@types/node": ">=22",
+    "prettier": ">=3",
+    "typescript": ">=5.9"
+  }
+}

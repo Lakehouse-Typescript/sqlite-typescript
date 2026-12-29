@@ -1,0 +1,13 @@
+SQLite TypeScript
+
+This independent TypeScript port includes code and parser data translated
+from SQLite 3.55.0 (2026-12-07), released into the public domain by the
+SQLite authors. https://sqlite.org/copyright.html
+
+Original SQLite source ID
+2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985
+
+The translation includes selected string, math and allocation routines from
+wasi-libc 3f7eb4c7d6ed in WASI SDK 27.0. See THIRD_PARTY_LICENSES.md.
+The TypeScript translation tools, runtime, filesystem, API and shell are
+distributed under the Apache License, Version 2.0.

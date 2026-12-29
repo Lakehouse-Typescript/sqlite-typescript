@@ -1,0 +1,79 @@
+# SQLite TypeScript
+
+Run SQLite queries in Node.js or a browser, exchange database files with other SQLite applications, and use the same SQL from a command line.
+
+The package includes a TypeScript port of SQLite 3.55.0. Its parser, query planner, virtual machine, B-trees and pager run as JavaScript. Each connection owns its memory. The package has zero npm runtime dependencies.
+
+Node.js 22.18+ · [Guide](GUIDE.md) · [Features and verification](FEATURES.md) · [Orders example](examples/orders.mjs) · [Apache 2.0](LICENSE) · [Attribution](NOTICE)
+
+## Try it locally
+
+From the checkout, build and try both interfaces.
+
+```sh
+npm ci
+npm run build
+node examples/orders.mjs
+node dist/cli.js -json -c "SELECT 40 + 2 AS answer"
+```
+
+The example prints `Oslo 2600` and `Paris 2100`. The shell prints `[{"answer":42}]`.
+
+To install the package in another project, run `npm pack` in the checkout and `npm install /path/to/sqlite-typescript-0.1.0.tgz` in the application.
+
+## Query orders
+
+Save this as `orders.mjs` in the project and run `node orders.mjs`.
+
+```js
+import { SQLite } from 'sqlite-typescript';
+
+const db = SQLite.open();
+try {
+  db.exec('CREATE TABLE orders(city TEXT, cents INTEGER) STRICT');
+  const insert = db.prepare('INSERT INTO orders VALUES (?, ?)');
+  db.transaction(() => {
+    insert.run('Oslo', 1200);
+    insert.run('Paris', 2100);
+    insert.run('Oslo', 1400);
+  });
+  insert.close();
+
+  const minimum = 2200;
+  const report = db.sql`
+    SELECT city, sum(cents) AS total
+    FROM orders
+    GROUP BY city
+    HAVING total >= ${minimum}
+    ORDER BY total DESC`;
+  console.log(report.rows); // [{ city: 'Oslo', total: 2600 }]
+} finally {
+  db.close();
+}
+```
+
+The tagged template binds each substitution as a value. Lower `minimum` to `2000` to include Paris. Use `get()` for a single row, `all()` for a list, and `iterate()` to read rows as the engine produces them.
+
+## Keep the database
+
+| Environment | Open a database | Keep the changes |
+| --- | --- | --- |
+| Node.js and browsers | `SQLite.open()` | Save the `Uint8Array` returned by `db.serialize()` |
+| Existing SQLite image | `SQLite.deserialize(bytes)` | Serialize the updated copy |
+| Node.js on Linux with `flock --fcntl` | `SQLite.open('shop.db')` | SQLite commits pages and recovers its journal on reopen |
+
+File connections use a Linux open-file-description lock for the lifetime of the shared handle. Open related connections in the same JavaScript context, and close them before handing the file to another writer. See [file handling](GUIDE.md#file-handling) for WAL, snapshots and backups.
+
+## Use the shell
+
+```sh
+node dist/cli.js shop.db "CREATE TABLE IF NOT EXISTS notes(body TEXT)"
+node dist/cli.js shop.db "INSERT INTO notes VALUES ('hello')"
+node dist/cli.js -readonly -header -csv shop.db "SELECT rowid, body FROM notes"
+```
+
+With an installed package, use `sqlite-ts` or `sqlite-typescript`. Run the command by itself for an in-memory prompt and type `.help` to list shell commands.
+
+## How it works
+
+A reproducible source translation turns the public-domain [SQLite amalgamation](https://sqlite.org/amalgamation.html) into TypeScript functions and data tables. The repository includes those sources. A normal build runs the TypeScript compiler. The API, file operations, WAL index coordination and shell live in handwritten TypeScript. See the [verification commands](FEATURES.md#verification) and [source notices](THIRD_PARTY_LICENSES.md).
