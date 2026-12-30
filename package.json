@@ -51,7 +51,10 @@
     "test:crash": "npm run build && node scripts/crash.mjs",
     "benchmark": "npm run build && node scripts/benchmark.mjs",
     "format": "prettier --write src test tools scripts examples package.json tsconfig.json",
-    "lint": "prettier --check src test tools scripts examples package.json tsconfig.json",
+    "lint": "node scripts/lint.mjs && npm run lint:format",
+    "lint:folders": "node scripts/lint.mjs --folders",
+    "lint:code": "oxlint . --disable-nested-config --format unix",
+    "lint:format": "node scripts/lint-format.mjs src test tools scripts examples package.json tsconfig.json",
     "prepack": "npm run build",
     "test:sqllogic": "npm run build && node scripts/sqllogic.mjs",
     "test:browser": "npm run build && node scripts/browser.mjs"
@@ -62,6 +65,7 @@
   },
   "devDependencies": {
     "@types/node": ">=22",
+    "oxlint": ">=1.95.0",
     "prettier": ">=3",
     "typescript": ">=5.9"
   }

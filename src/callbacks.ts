@@ -13,6 +13,10 @@ import type { Connection } from './connection.js';
 
 type Aggregate = AggregateOptions<unknown>;
 type Collation = (a: string, b: string) => number;
+export interface Savepoint {
+  operation: string;
+  name: string;
+}
 const conflicts: Conflict[] = ['data', 'notFound', 'conflict', 'constraint', 'foreignKey'];
 
 export class Callbacks {
@@ -24,6 +28,7 @@ export class Callbacks {
   conflict?: ConflictHandler;
   inside = false;
   error?: Error;
+  savepoint?: Savepoint;
   constructor(connection: Connection) {
     this.#connection = connection;
   }
@@ -127,6 +132,16 @@ export class Callbacks {
       host_authorize: (_user, action, first, second) => {
         const c = this.#connection;
         if (action === 22 && c.managed && !c.control) return 1;
+        // SQLITE_SAVEPOINT reports the parsed name, including quoted identifiers.
+        // SQLite folds ASCII case when matching a name to an open savepoint.
+        if (action === 32) {
+          this.savepoint = {
+            operation: memory().text(first),
+            name: memory()
+              .text(second)
+              .replace(/[A-Z]/g, (ch) => ch.toLowerCase()),
+          };
+        }
         if (action === 19 && c.readOnly && second && memory().text(first).toLowerCase() === 'query_only')
           return 1;
         return 0;

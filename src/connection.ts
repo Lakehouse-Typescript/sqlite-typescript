@@ -1,5 +1,5 @@
 import { createEngine, type Engine } from './generated/engine.js';
-import { Callbacks } from './callbacks.js';
+import { Callbacks, type Savepoint } from './callbacks.js';
 import { Memory, checkString, count } from './memory.js';
 import { Storage } from './storage.js';
 import { SQLiteError } from './errors.js';
@@ -16,7 +16,8 @@ export class Connection {
   readonly memory: Memory;
   readonly resources = new Set<Resource>();
   id = 0;
-  managed = 0;
+  /** Manual savepoints opened inside the current transaction callback. */
+  managed?: string[];
   control = false;
   readonly readOnly: boolean;
   controlSQL(sql: string) {
@@ -26,6 +27,34 @@ export class Connection {
     } finally {
       this.control = false;
     }
+  }
+  endTransaction(savepoint: string | undefined, rollback: boolean) {
+    if (!savepoint) return this.controlSQL(rollback ? 'ROLLBACK' : 'COMMIT');
+    // RELEASE targets the most recent matching name, even when a child
+    // savepoint happens to share the name allocated by transaction().
+    const children = this.managed!;
+    for (let i = children.lastIndexOf(savepoint); i >= 0; i = children.lastIndexOf(savepoint)) {
+      this.controlSQL('RELEASE ' + savepoint);
+      children.length = i;
+    }
+    this.controlSQL((rollback ? 'ROLLBACK TO ' + savepoint + '; ' : '') + 'RELEASE ' + savepoint);
+  }
+  step(stmt: number, savepoint?: Savepoint) {
+    const children = this.managed;
+    // EXPLAIN has result columns and only describes the savepoint operation.
+    if (!savepoint || !children || this.control || this.api.sqlite3_column_count(stmt))
+      return this.api.sqlite3_step(stmt);
+    const { operation, name } = savepoint;
+    const begin = operation === 'BEGIN';
+    const index = begin ? -1 : children.lastIndexOf(name);
+    if (!begin && index < 0)
+      throw new SQLiteError('Savepoint belongs outside the current transaction callback', 23);
+    const rc = this.api.sqlite3_step(stmt);
+    if (rc === 101) {
+      if (begin) children.push(name);
+      else children.length = index + (operation === 'ROLLBACK' ? 1 : 0);
+    }
+    return rc;
   }
   constructor(source: string | Uint8Array, options: OpenOptions) {
     this.readOnly = !!options.readOnly;
@@ -113,13 +142,14 @@ export class Connection {
   }
   // The parser returns the byte after each statement. It understands trigger
   // bodies, quoted semicolons and comments, including multibyte SQL text.
-  prepare(sql: string): number {
+  prepare(sql: string) {
     this.assertSQL();
     checkString(sql, 'SQL');
     const a = this.api,
       m = this.memory;
     return m.withBytes(sql, (ptr, size) =>
       m.withBytes(8, (out) => {
+        this.callbacks.savepoint = undefined;
         this.check(a.sqlite3_prepare_v3(this.id, ptr, size, 1, out, out + 4));
         const stmt = m.ptr(out);
         if (!stmt) throw new SQLiteError('Expected one SQL statement', 21);
@@ -128,7 +158,7 @@ export class Connection {
           a.sqlite3_finalize(stmt);
           throw new SQLiteError('Expected one SQL statement. Use exec() for scripts.', 21, tail - ptr);
         }
-        return stmt;
+        return { stmt, savepoint: this.callbacks.savepoint as Savepoint | undefined };
       }),
     );
   }
@@ -141,6 +171,7 @@ export class Connection {
       m.withBytes(8, (out) => {
         let cursor = ptr;
         while (cursor < ptr + size) {
+          this.callbacks.savepoint = undefined;
           this.check(
             a.sqlite3_prepare_v3(this.id, cursor, ptr + size - cursor, 0, out, out + 4),
             cursor - ptr,
@@ -152,8 +183,9 @@ export class Connection {
           if (!stmt) continue;
           try {
             const values: Value[][] = [];
+            const savepoint = this.callbacks.savepoint;
             for (;;) {
-              const rc = a.sqlite3_step(stmt);
+              const rc = this.step(stmt, savepoint);
               this.check(rc);
               if (rc === 101) break;
               if (collect)

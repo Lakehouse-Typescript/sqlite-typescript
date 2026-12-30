@@ -150,30 +150,30 @@ export class SQLite implements Disposable {
       throw new TypeError('Invalid transaction mode');
     if (typeof fn !== 'function' || Object.prototype.toString.call(fn) === '[object AsyncFunction]')
       throw new TypeError('Transaction callbacks must be synchronous');
-    const nested = this.inTransaction;
-    const savepoint = '__sqlite_ts_' + ++this.#serial;
-    c.controlSQL(nested ? 'SAVEPOINT ' + savepoint : 'BEGIN ' + mode);
-    c.managed++;
+    const savepoint = this.inTransaction ? '__sqlite_ts_' + ++this.#serial : undefined;
+    c.controlSQL(savepoint ? 'SAVEPOINT ' + savepoint : 'BEGIN ' + mode);
+    const parent = c.managed;
+    c.managed = [];
     try {
       // Invalidate cached transaction-control statements prepared before the callback.
-      if (c.managed === 1) c.check(c.api.ts_authorize(c.id));
+      if (!parent) c.check(c.api.ts_authorize(c.id));
       const result = fn(this);
       if (result && typeof (result as { then?: unknown }).then === 'function')
         throw new TypeError('Transaction callbacks must be synchronous');
       c.assertSQL();
-      c.controlSQL(nested ? 'RELEASE ' + savepoint : 'COMMIT');
+      c.endTransaction(savepoint, false);
       return result;
     } catch (error) {
       if (this.inTransaction) {
         try {
-          c.controlSQL(nested ? 'ROLLBACK TO ' + savepoint + '; RELEASE ' + savepoint : 'ROLLBACK');
+          c.endTransaction(savepoint, true);
         } catch (rollback) {
           throw new AggregateError([error, rollback], 'Transaction and rollback both failed');
         }
       }
       throw error;
     } finally {
-      c.managed--;
+      c.managed = parent;
     }
   }
   /** Apply pending versions in order in one immediate transaction. */

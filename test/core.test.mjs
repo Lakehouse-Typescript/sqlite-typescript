@@ -172,6 +172,25 @@ test('extended error names, UTF-8 offsets and reusable failed statements', (t) =
       e.code === 'SQLITE_ERROR',
   );
 });
+
+test('prepared reads track schema changes, empty results and resets independently of returned metadata', (t) => {
+  const db = database(t, { readBigInts: true });
+  const id = 9007199254740993n;
+  db.exec('CREATE TABLE readings(id INTEGER PRIMARY KEY, note TEXT) STRICT');
+  db.run('INSERT INTO readings VALUES (?, ?)', id, '\uFEFFcold\0chain');
+  const st = db.prepare('SELECT * FROM readings WHERE id=?');
+  const first = st.query(id);
+  first.columns[0] = 'changed';
+  assert.deepEqual(st.get(id), { id, note: '\uFEFFcold\0chain' });
+  db.exec('ALTER TABLE readings RENAME COLUMN note TO label');
+  assert.deepEqual(st.query(0n).columns, ['id', 'label']);
+  assert.deepEqual(st.get(id), { id, label: '\uFEFFcold\0chain' });
+  assert.ok(st.stats(true).reprepares);
+  db.exec("ALTER TABLE readings ADD COLUMN payload BLOB DEFAULT x'00FF'");
+  assert.deepEqual(st.values(id), [[id, '\uFEFFcold\0chain', Uint8Array.of(0, 255)]]);
+  assert.deepEqual(st.query(id).columns, ['id', 'label', 'payload']);
+  assert.deepEqual(st.get(id), { id, label: '\uFEFFcold\0chain', payload: Uint8Array.of(0, 255) });
+});
 test('automatic rollback prevents later writes after a caught conflict', (t) => {
   const db = database(t);
   db.exec('create table t(x primary key);insert into t values(1)');
@@ -267,4 +286,75 @@ test('runtime limits are per connection and statement counters reset', (t) => {
   assert(stats.fullScanSteps > 0);
   assert(stats.memoryBytes > 0);
   assert.equal(statement.stats().runs, 0);
+});
+
+test('transaction callbacks preserve the caller’s savepoints across raw and prepared SQL', (t) => {
+  const db = database(t);
+  db.exec(
+    'CREATE TABLE readings(id INTEGER PRIMARY KEY); SAVEPOINT batch; INSERT INTO readings VALUES(1)',
+  );
+  const release = db.prepare('RELEASE batch');
+  const restore = db.prepare('ROLLBACK TO SAVEPOINT "BaTcH"');
+  const expected = [{ id: 1 }];
+  for (const attempt of [
+    () => db.exec('RELEASE batch'),
+    () => db.execute('ROLLBACK TO batch'),
+    () => release.run(),
+    () => restore.values(),
+    () => restore.get(),
+    () => release.all(),
+  ]) {
+    assert.throws(
+      () =>
+        db.transaction(() => {
+          db.run('INSERT INTO readings VALUES(2)');
+          attempt();
+          throw Error('manual operation escaped the callback');
+        }),
+      { code: 'SQLITE_AUTH' },
+    );
+    assert.equal(db.inTransaction, true);
+    assert.deepEqual(db.all('SELECT * FROM readings'), expected);
+  }
+  db.transaction(() => {
+    db.exec('SAVEPOINT "Batch"; INSERT INTO readings VALUES(2)');
+    db.exec('SAVEPOINT BATCH; INSERT INTO readings VALUES(3)');
+    restore.run();
+    release.run();
+    assert.deepEqual(db.all('SELECT * FROM readings'), [...expected, { id: 2 }]);
+    assert.throws(() => db.transaction(() => release.run()), { code: 'SQLITE_AUTH' });
+    restore.run();
+    release.run();
+    assert.throws(() => release.run(), { code: 'SQLITE_AUTH' });
+  });
+  assert.deepEqual(db.all('SELECT * FROM readings'), expected);
+  release.run();
+  assert.equal(db.inTransaction, false);
+});
+
+test('managed savepoints follow successful execution, including shadowed names and changesets', (t) => {
+  const db = database(t);
+  db.exec('CREATE TABLE t(id INTEGER PRIMARY KEY); SAVEPOINT original');
+  const session = db.createSession('t');
+  db.run('INSERT INTO t VALUES(1)');
+  const changes = session.changeset();
+  session.close();
+  db.run('DELETE FROM t');
+  const child = db.prepare('SAVEPOINT original');
+  const release = db.prepare('RELEASE original');
+  db.transaction(() => {
+    db.applyChangeset(changes);
+    db.exec('EXPLAIN SAVEPOINT original');
+    assert.throws(() => release.run(), { code: 'SQLITE_AUTH' });
+    child.run();
+    db.exec('SAVEPOINT x; INSERT INTO t VALUES(2); ROLLBACK TO original');
+    assert.throws(() => db.exec('RELEASE x'), { code: 'SQLITE_AUTH' });
+    release.run();
+    assert.throws(() => release.run(), { code: 'SQLITE_AUTH' });
+    db.exec('SAVEPOINT __sqlite_ts_1; SAVEPOINT __SQLITE_TS_1; INSERT INTO t VALUES(3)');
+  });
+  assert.deepEqual(db.all('SELECT * FROM t'), [{ id: 1 }, { id: 3 }]);
+  assert.throws(() => db.exec('RELEASE __sqlite_ts_1'), /no such savepoint/);
+  db.exec('ROLLBACK TO original; RELEASE original');
+  assert.deepEqual(db.all('SELECT * FROM t'), []);
 });

@@ -1,4 +1,5 @@
 import type { Connection } from './connection.js';
+import type { Savepoint } from './callbacks.js';
 import { SQLiteError } from './errors.js';
 import type { Column, Input, Parameters, QueryResult, Row, RunResult, Value } from './types.js';
 
@@ -41,12 +42,17 @@ function bindValues(args: Parameters, names: (string | null)[]): readonly Input[
 
 export class Statement<T = Row> implements Disposable {
   readonly #c: Connection;
+  readonly #savepoint?: Savepoint;
+  #columnNames?: string[];
+  #reprepares = 0;
   #stmt: number;
   #active = false;
   readonly #parameters: (string | null)[];
   private constructor(c: Connection, sql: string) {
     this.#c = c;
-    const s = (this.#stmt = c.prepare(sql));
+    const { stmt: s, savepoint } = c.prepare(sql);
+    this.#stmt = s;
+    this.#savepoint = savepoint;
     this.#parameters = Array.from({ length: c.api.sqlite3_bind_parameter_count(s) }, (_, i) => {
       const p = c.api.sqlite3_bind_parameter_name(s, i + 1);
       return p ? c.memory.text(p) : null;
@@ -81,6 +87,7 @@ export class Statement<T = Row> implements Disposable {
   stats(reset = false) {
     const s = this.#handle(),
       status = (op: number) => this.#c.api.sqlite3_stmt_status(s, op, +reset);
+    if (reset) this.#columnNames = undefined;
     return {
       fullScanSteps: status(1),
       sorts: status(2),
@@ -144,9 +151,14 @@ export class Statement<T = Row> implements Disposable {
   }
   #names(s: number) {
     const { api: a, memory: m } = this.#c;
-    return Array.from({ length: a.sqlite3_column_count(s) }, (_, i) =>
+    // SQLite can recompile SELECT * at the first step after a schema change.
+    const generation = a.sqlite3_stmt_status(s, 5, 0);
+    if (this.#columnNames && this.#reprepares === generation) return this.#columnNames;
+    this.#reprepares = generation;
+    this.#columnNames = Array.from({ length: a.sqlite3_column_count(s) }, (_, i) =>
       m.text(a.sqlite3_column_name(s, i)),
     );
+    return this.#columnNames;
   }
   // Define properties as data even for column aliases such as __proto__.
   #row(s: number, keys: string[]): T {
@@ -168,7 +180,7 @@ export class Statement<T = Row> implements Disposable {
     try {
       while (this.#stmt) {
         c.assertSQL();
-        const rc = c.api.sqlite3_step(s);
+        const rc = c.step(s, this.#savepoint);
         c.check(rc);
         if (rc === 101) return;
         names ??= this.#names(s);
@@ -192,12 +204,16 @@ export class Statement<T = Row> implements Disposable {
     const c = this.#c,
       s = this.#start(args),
       rows: Value[][] = [];
+    let width: number | undefined;
     try {
       for (;;) {
-        const rc = c.api.sqlite3_step(s);
+        const rc = c.step(s, this.#savepoint);
         c.check(rc);
         if (rc === 101) return rows;
-        rows.push(Array.from({ length: c.api.sqlite3_column_count(s) }, (_, i) => c.memory.value(s, i)));
+        width ??= c.api.sqlite3_column_count(s);
+        const row = new Array<Value>(width);
+        for (let i = 0; i < width; i++) row[i] = c.memory.value(s, i);
+        rows.push(row);
       }
     } finally {
       this.#finish(false);
@@ -215,7 +231,7 @@ export class Statement<T = Row> implements Disposable {
     const c = this.#c,
       before = c.api.sqlite3_total_changes64(c.id);
     const rows = this.all(...args);
-    return { columns: this.#names(this.#stmt), rows, ...this.#result(before) };
+    return { columns: this.#names(this.#stmt).slice(), rows, ...this.#result(before) };
   }
   run(...args: Parameters): RunResult {
     const c = this.#c,
@@ -223,7 +239,7 @@ export class Statement<T = Row> implements Disposable {
       before = c.api.sqlite3_total_changes64(c.id);
     try {
       for (;;) {
-        const rc = c.api.sqlite3_step(s);
+        const rc = c.step(s, this.#savepoint);
         c.check(rc);
         if (rc === 101) return this.#result(before);
       }

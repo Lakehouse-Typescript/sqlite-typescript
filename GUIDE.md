@@ -55,6 +55,8 @@ A prepared statement has `run`, `get`, `all`, `query` and `iterate` methods. Use
 
 `transaction(fn, mode)` calls a synchronous function immediately and returns its result after commit. A thrown error rolls back the work. The modes are `deferred` (default), `immediate` and `exclusive`. Nested calls use savepoints. Let the callback helper own the transaction boundary. Use `exec()` for manually managed transactions.
 
+Each callback can create, roll back to and release its own savepoints. Savepoints opened by a caller stay under that caller’s control. A `RELEASE` or `ROLLBACK TO` that crosses the callback boundary raises `SQLITE_AUTH`, including when a statement was prepared earlier.
+
 ```js
 db.migrate([
   { version: 1, sql: 'CREATE TABLE stock(sku TEXT PRIMARY KEY, qty INTEGER CHECK(qty >= 0))' },
