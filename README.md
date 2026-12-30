@@ -4,7 +4,7 @@ Run SQLite queries in Node.js or a browser, exchange database files with other S
 
 The package includes a TypeScript port of SQLite 3.55.0. Its parser, query planner, virtual machine, B-trees and pager run as JavaScript. Each connection owns its memory. The package has zero npm runtime dependencies.
 
-Node.js 22.18+ · [Guide](GUIDE.md) · [Features and verification](FEATURES.md) · [Orders example](examples/orders.mjs) · [Apache 2.0](LICENSE) · [Attribution](NOTICE)
+Node.js 22.18+ · [Quick start](#try-it-locally) · [CLI](#command-line) · [Guide](https://github.com/Lakehouse-Typescript/sqlite-typescript/blob/main/GUIDE.md) · [Features and verification](https://github.com/Lakehouse-Typescript/sqlite-typescript/blob/main/FEATURES.md) · [Orders example](examples/orders.mjs) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Attribution](NOTICE)
 
 ## Try it locally
 
@@ -77,3 +77,9 @@ With an installed package, use `sqlite-ts` or `sqlite-typescript`. Run the comma
 ## How it works
 
 A reproducible source translation turns the public-domain [SQLite amalgamation](https://sqlite.org/amalgamation.html) into TypeScript functions and data tables. The repository includes those sources. A normal build runs the TypeScript compiler. The API, file operations, WAL index coordination and shell live in handwritten TypeScript. See the [verification commands](FEATURES.md#verification) and [source notices](THIRD_PARTY_LICENSES.md).
+
+## Command line
+
+The package provides `sqlite-ts`. In a built checkout, run `node dist/cli.js --help` for shell options.
+
+Compare the JSON result above with `node dist/cli.js -csv -header -c "SELECT 40 + 2 AS answer"`. The first CSV line holds the column name and the second holds `42`. Both `-version` and `--version` report the SQLite engine version.

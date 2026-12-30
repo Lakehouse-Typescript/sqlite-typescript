@@ -3,15 +3,22 @@ import { createInterface } from 'node:readline/promises';
 import { readFileSync } from 'node:fs';
 import { SQLite, SQLiteError, type Value, type ResultSet } from './index.js';
 
-const usage = `Usage: sqlite-ts [options] [database] [SQL]
+const invokedName = process.argv[1]?.split(/[\\/]/).pop();
+const cliName = invokedName === 'sqlite-typescript' ? invokedName : 'sqlite-ts';
+
+const usage = `Usage: ${cliName} [options] [database] [SQL]
   -c SQL         Run a SQL script (repeatable)
   -json          Output one JSON array per result set
   -csv           Output comma-separated rows
   -header        Include column names in list and CSV output
   -separator S   Change the list delimiter (default |)
   -readonly      Open an existing file for reading
-  -version       Display the SQLite version
-  -help          Display this help
+  --version      Display the SQLite version (also -version)
+  -h, --help     Display this help (also -help)
+
+Example:
+  ${cliName} -json -c "SELECT 42 AS answer"
+
 Read SQL from stdin or type .help at the prompt. The default database is :memory:.`;
 const commands = `.tables             List tables and views
 .schema             Print schema SQL
@@ -90,7 +97,7 @@ async function main(argv: string[]) {
         scripts.push(next(arg));
         break;
       default:
-        throw new Error('Unknown option ' + arg + '. See -help.');
+        throw new Error(`Unknown option ${arg}. Run ${cliName} --help for usage.`);
     }
   }
   if (positional.length > 2) throw new Error(usage);
