@@ -237,3 +237,4 @@ export class SQLite implements Disposable {
   }
 }
 export { SQLite as Database, SQLite as default };
+export type { StatementStats } from './statement.js';

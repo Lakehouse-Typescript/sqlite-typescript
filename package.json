@@ -2,6 +2,14 @@
   "name": "sqlite-typescript",
   "version": "0.1.0",
   "description": "Embedded SQLite in TypeScript with prepared statements, transactions and portable database files.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/sqlite-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/sqlite-typescript#readme",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/sqlite-typescript/issues"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "engines": {

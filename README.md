@@ -4,7 +4,7 @@ Run SQLite queries in Node.js or a browser, exchange database files with other S
 
 The package includes a TypeScript port of SQLite 3.55.0. Its parser, query planner, virtual machine, B-trees and pager run as JavaScript. Each connection owns its memory. The package has zero npm runtime dependencies.
 
-Node.js 22.18+ · [Quick start](#try-it-locally) · [CLI](#command-line) · [Guide](https://github.com/Lakehouse-Typescript/sqlite-typescript/blob/main/GUIDE.md) · [Features and verification](https://github.com/Lakehouse-Typescript/sqlite-typescript/blob/main/FEATURES.md) · [Orders example](examples/orders.mjs) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Attribution](NOTICE)
+Node.js 22.18+ · [Quick start](#try-it-locally) · [Install from source](#install-from-source) · [CLI](#command-line) · [Guide](https://github.com/Lakehouse-Typescript/sqlite-typescript/blob/main/GUIDE.md) · [Features and verification](https://github.com/Lakehouse-Typescript/sqlite-typescript/blob/main/FEATURES.md) · [Orders example](examples/orders.mjs) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE) · [Attribution](NOTICE)
 
 ## Try it locally
 
@@ -19,7 +19,7 @@ node dist/cli.js -json -c "SELECT 40 + 2 AS answer"
 
 The example prints `Oslo 2600` and `Paris 2100`. The shell prints `[{"answer":42}]`.
 
-To install the package in another project, run `npm pack` in the checkout and `npm install /path/to/sqlite-typescript-0.1.0.tgz` in the application.
+[Install from source](#install-from-source) to use this checkout in another project.
 
 ## Query orders
 
@@ -83,3 +83,15 @@ A reproducible source translation turns the public-domain [SQLite amalgamation](
 The package provides `sqlite-ts`. In a built checkout, run `node dist/cli.js --help` for shell options.
 
 Compare the JSON result above with `node dist/cli.js -csv -header -c "SELECT 40 + 2 AS answer"`. The first CSV line holds the column name and the second holds `42`. Both `-version` and `--version` report the SQLite engine version.
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The installed `sqlite-ts` command reports its compatibility version.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+"$app/node_modules/.bin/sqlite-ts" --version
+```

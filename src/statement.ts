@@ -263,3 +263,5 @@ export class Statement<T = Row> implements Disposable {
     this.finalize();
   }
 }
+
+export type StatementStats = ReturnType<Statement['stats']>;
