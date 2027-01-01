@@ -14,7 +14,7 @@ const usage = `Usage: ${cliName} [options] [database] [SQL]
   -separator S   Change the list delimiter (default |)
   -readonly      Open an existing file for reading
   --version      Display the SQLite version (also -version)
-  -h, --help     Display this help (also -help)
+  -h, --help     Show this help (also -help)
 
 Example:
   ${cliName} -json -c "SELECT 42 AS answer"

@@ -1,5 +1,9 @@
 # SQLite TypeScript guide
 
+[Project overview](README.md) · [Quick start](README.md#try-it-locally) · [CLI](README.md#command-line) · [Features](FEATURES.md)
+
+[Connections and results](#connections-and-results) · [Values and statements](#values-and-statements) · [Transactions and migrations](#transactions-and-migrations) · [File handling](#file-handling) · [Extend SQL](#extend-sql) · [BLOBs and changesets](#blobs-and-changesets) · [Diagnostics and limits](#diagnostics-and-limits)
+
 ## Connections and results
 
 `SQLite` is the named and default export. `Database` is an alias. Both `SQLite.open(source, options)` and `new SQLite(source, options)` open synchronously. The default source is `:memory:`.

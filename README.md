@@ -84,7 +84,22 @@ The package provides `sqlite-ts`. In a built checkout, run `node dist/cli.js --h
 
 Compare the JSON result above with `node dist/cli.js -csv -header -c "SELECT 40 + 2 AS answer"`. The first CSV line holds the column name and the second holds `42`. Both `-version` and `--version` report the SQLite engine version.
 
+## Run the example locally
+
+From the repository root, run `npm run demo` after installing dependencies to try the [local example](examples/orders.mjs). Oslo totals 2,600 cents and Paris totals 2,100 cents.
+
 ## Install from source
+
+### Run the local CLI
+
+After `npm install` and `npm run build` in the repository root, use these commands to see the options and version for `sqlite-ts`.
+
+```sh
+npm run --silent cli -- --help
+npm run --silent cli -- --version
+```
+
+### Test the npm archive
 
 From the repository root, install this checkout in a temporary project. The installed `sqlite-ts` command reports its compatibility version.
 

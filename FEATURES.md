@@ -1,5 +1,7 @@
 # Features and verification
 
+[Project overview](README.md) · [Quick start](README.md#try-it-locally) · [CLI](README.md#command-line) · [Guide](GUIDE.md)
+
 ## SQL engine
 
 The [SQLite 3.55.0](https://sqlite.org/chronology.html) source translation includes the tokenizer, parser, query planner, bytecode engine, B-trees, pager, rollback journal and write-ahead log. Query `SELECT sqlite_source_id()` for the upstream revision and `PRAGMA compile_options` for build settings.

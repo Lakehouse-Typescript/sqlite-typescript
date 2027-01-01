@@ -1,3 +1,5 @@
+// Run `npm run demo` from the repository root.
+
 import { SQLite } from 'sqlite-typescript';
 
 const db = SQLite.open();

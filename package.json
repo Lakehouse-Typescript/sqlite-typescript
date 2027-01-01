@@ -51,6 +51,8 @@
     "THIRD_PARTY_LICENSES.md"
   ],
   "scripts": {
+    "demo": "npm run build && node examples/orders.mjs",
+    "cli": "node dist/cli.js",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test test/*.test.mjs",
